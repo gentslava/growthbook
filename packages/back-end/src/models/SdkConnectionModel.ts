@@ -196,6 +196,13 @@ function readableConnections(
     );
 }
 
+// For super admin views of another org, which have no ReqContext for it
+export async function _dangerousCountSDKConnectionsByOrganization(
+  organization: string,
+): Promise<number> {
+  return SDKConnectionModel.countDocuments({ organization });
+}
+
 // Not filtered by the caller's project read access: used as a referential
 // integrity check before an environment is removed.
 export async function countSDKConnectionsByEnvironment(
@@ -234,6 +241,7 @@ export async function findSDKConnectionsByIds(
 
 // Not org-scoped — authenticated callers must scope to their own org.
 export async function findSDKConnectionByKey(key: string) {
+  if (key && typeof key !== "string") return null;
   const doc = await SDKConnectionModel.findOne({ key });
   return doc ? toInterface(doc) : null;
 }
@@ -551,6 +559,7 @@ export async function deleteSDKConnectionModel(
 }
 
 export async function markSDKConnectionUsed(key: string) {
+  if (key && typeof key !== "string") return;
   await SDKConnectionModel.updateOne(
     { key },
     {
@@ -654,7 +663,6 @@ export async function testProxyConnection(
   if (!proxy) {
     return {
       status: 0,
-      body: "",
       error: "Proxy connection is not enabled",
       version: "",
       url: "",
@@ -666,8 +674,7 @@ export async function testProxyConnection(
   }
 
   const url = proxy.host.replace(/\/*$/, "") + "/healthcheck";
-  let statusCode = 0,
-    body = "";
+  let statusCode = 0;
   try {
     const { responseWithoutBody, stringBody } = await cancellableFetch(
       url,
@@ -680,22 +687,28 @@ export async function testProxyConnection(
       },
     );
     statusCode = responseWithoutBody.status;
-    body = stringBody;
 
     if (!responseWithoutBody.ok || !stringBody) {
       return {
         status: statusCode,
-        body: body,
         error: "Proxy healthcheck returned a non-successful status code",
         version: "",
         url,
       };
     }
 
+    let json: unknown;
+    try {
+      json = JSON.parse(stringBody);
+    } catch {
+      // JSON.parse's message quotes the body, which must not reach the caller.
+      throw new Error("Proxy healthcheck did not return valid JSON");
+    }
+
     const validator = z.object({
       proxyVersion: z.string(),
     });
-    const res = validator.safeParse(JSON.parse(stringBody));
+    const res = validator.safeParse(json);
     if (!res.success) {
       throw new Error(errorStringFromZodResult(res));
     }
@@ -722,7 +735,6 @@ export async function testProxyConnection(
 
     return {
       status: statusCode,
-      body: body,
       error: "",
       version,
       url,
@@ -730,7 +742,6 @@ export async function testProxyConnection(
   } catch (e) {
     return {
       status: statusCode || 0,
-      body: body || "",
       error:
         e?.code === "ECONNREFUSED"
           ? "Failed to connect to proxy server (ECONNREFUSED)"

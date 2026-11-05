@@ -29,6 +29,10 @@ export default {
     plan: "pro",
     displayName: "Cloud Proxy",
   },
+  "cluster-experiments": {
+    plan: "pro",
+    displayName: "Cluster Experiments",
+  },
   "code-references": {
     plan: "pro",
     displayName: "Code References",
@@ -105,9 +109,17 @@ export default {
     plan: "enterprise",
     displayName: "Holdouts",
   },
+  "human-in-the-loop": {
+    plan: "enterprise",
+    displayName: "Human In The Loop",
+  },
   "incremental-refresh": {
     plan: "enterprise",
     displayName: "Incremental Refresh",
+  },
+  interleaving: {
+    plan: "enterprise",
+    displayName: "Interleaving",
   },
   "json-validation": {
     plan: "enterprise",
@@ -293,6 +305,10 @@ export default {
     plan: "enterprise",
     displayName: "Templates",
   },
+  "unlimited-event-forwarder-usage": {
+    plan: "pro",
+    displayName: "Unlimited Event Forwarder Usage",
+  },
   "unlimited-managed-warehouse-usage": {
     plan: "pro",
     displayName: "Unlimited Managed Warehouse Usage",
@@ -303,6 +319,6 @@ export default {
   },
   "visual-editor": {
     plan: "pro",
-    displayName: "AI Visual Editor",
+    displayName: "Visual Editor",
   },
 };
