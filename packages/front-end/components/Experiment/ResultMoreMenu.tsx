@@ -6,6 +6,7 @@ import {
   ExperimentReportVariation,
 } from "shared/types/report";
 import { DataSourceInterfaceWithParams } from "shared/types/datasource";
+import { restoreOpenAdjustedCI } from "shared/experiments";
 import { ExperimentInterfaceStringDates } from "shared/types/experiment";
 import { IconButton } from "@radix-ui/themes";
 import { Parser } from "json2csv";
@@ -99,6 +100,7 @@ export default function ResultMoreMenu({
   notebookUrl,
   notebookFilename,
   forceRefresh,
+  forceRefreshDisabledReason,
   results,
   metrics,
   variations,
@@ -119,6 +121,8 @@ export default function ResultMoreMenu({
   notebookUrl: string;
   notebookFilename: string;
   forceRefresh?: () => Promise<void>;
+  // When set, the "Re-run all queries" item is shown but disabled with this tooltip
+  forceRefreshDisabledReason?: string;
   results?: ExperimentReportResultDimension[];
   metrics?: string[];
   variations?: ExperimentReportVariation[];
@@ -221,8 +225,9 @@ export default function ResultMoreMenu({
     resultsCopy.forEach((result) => {
       metrics.forEach((metricId) => {
         result.variations.forEach((variation, index) => {
-          const stats = variation.metrics[metricId];
-          if (!stats) return;
+          const storedStats = variation.metrics[metricId];
+          if (!storedStats) return;
+          const stats = restoreOpenAdjustedCI(storedStats);
 
           const metricName = getResultMetricDisplayName(
             metricId,
@@ -387,6 +392,8 @@ export default function ResultMoreMenu({
           <DropdownMenuItem
             key="refresh"
             onClick={handleForceRefresh}
+            disabled={!!forceRefreshDisabledReason}
+            tooltip={forceRefreshDisabledReason}
             confirmation={
               runsIncrementalRefresh
                 ? {

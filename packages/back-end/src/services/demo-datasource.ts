@@ -207,6 +207,7 @@ const DEMO_FACT_METRIC_DEFAULTS: Pick<
   | "regressionAdjustmentDays"
   | "quantileSettings"
   | "funnelSettings"
+  | "compoundSettings"
 > = {
   regressionAdjustmentOverride: false,
   regressionAdjustmentEnabled: false,
@@ -228,6 +229,7 @@ const DEMO_FACT_METRIC_DEFAULTS: Pick<
   regressionAdjustmentDays: 14,
   quantileSettings: null,
   funnelSettings: null,
+  compoundSettings: null,
 };
 
 // endregion Constants for Demo Datasource
@@ -602,6 +604,7 @@ async function ensureDemoSnapshot(
       regressionAdjustmentEnabled: experiment.regressionAdjustmentEnabled,
       postStratificationEnabled: scopedSettings.postStratificationEnabled.value,
       pValueThreshold: scopedSettings.pValueThreshold.value,
+      pValueCorrection: scopedSettings.pValueCorrection.value,
     });
 
   const metricMap = await getMetricMap(context);

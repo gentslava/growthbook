@@ -33,6 +33,7 @@ import {
   DEFAULT_POST_STRATIFICATION_ENABLED,
   DEFAULT_LEARNING_STATUSES,
   DEFAULT_CLUSTER_ISSUE_THRESHOLD,
+  DEFAULT_NEW_METRICS_UPDATE_WINDOW_HOURS,
   FEATURE_KEY_PATTERN,
 } from "shared/constants";
 import {
@@ -275,7 +276,11 @@ export function SettingsFormProvider({ children }: { children: ReactNode }) {
       banditScheduleUnit: "days",
       banditBurnInValue: 1,
       banditBurnInUnit: "days",
+      banditPeriodWeighting: false,
       requireExperimentTemplates: false,
+      disableResultsUpdateForStoppedExperiments: false,
+      disableResultsUpdateForStoppedExperimentGraceHours: 0,
+      newMetricsUpdateWindowHours: DEFAULT_NEW_METRICS_UPDATE_WINDOW_HOURS,
       requireUniqueExperimentTrackingKeys: false,
       experimentKeyExample: "",
       experimentKeyRegexValidator: "",
@@ -284,6 +289,7 @@ export function SettingsFormProvider({ children }: { children: ReactNode }) {
       decisionFrameworkEnabled: DEFAULT_DECISION_FRAMEWORK_ENABLED,
       defaultDecisionCriteriaId: PRESET_DECISION_CRITERIA.id,
       blockFileUploads: false,
+      disablePublicSharing: false,
       requireProjectForFeatures: DEFAULT_REQUIRE_PROJECT_FOR_FEATURES,
       requireProjectForSdkConnections:
         DEFAULT_REQUIRE_PROJECT_FOR_SDK_CONNECTIONS,

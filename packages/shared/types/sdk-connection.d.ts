@@ -15,7 +15,17 @@ export interface ProxyConnection {
   version: string;
   error: string;
   lastError: Date | null;
+  /**
+   * Failed attempts in a row to send the payload to the proxy. Each push makes
+   * up to two attempts: the first request, and a retry 5 seconds later if that
+   * fails. Responses with status 413 and attempts that get no response aren't
+   * counted. The proxy is disabled when this reaches 10.
+   */
   consecutiveFailures?: number;
+  /** When the proxy started failing. Cleared when a push succeeds. */
+  failingSince?: Date | null;
+  /** When the last failure alert was sent. Cleared when a push succeeds. */
+  failureAlertedAt?: Date | null;
 }
 
 export type EditSDKConnectionParams = {
@@ -40,7 +50,10 @@ export type EditSDKConnectionParams = {
   includeTagsInMetadata?: boolean;
   includeExperimentScheduleInMetadata?: boolean;
   remoteEvalEnabled?: boolean;
+  savedGroupReferencesEnabled?: boolean;
+  tracesEnabled?: boolean;
   eventTracker?: string;
+  archived?: boolean;
 };
 export type CreateSDKConnectionParams = {
   organization: string;
@@ -65,6 +78,7 @@ export type CreateSDKConnectionParams = {
   includeTagsInMetadata: boolean;
   includeExperimentScheduleInMetadata?: boolean;
   remoteEvalEnabled?: boolean;
+  tracesEnabled?: boolean;
   managedBy?: ManagedBy;
 };
 
@@ -116,6 +130,8 @@ export interface SDKConnectionInterface {
   proxy: ProxyConnection;
 
   remoteEvalEnabled?: boolean;
+  // Accepts OpenTelemetry traces sent with this connection's client key.
+  tracesEnabled?: boolean;
   /**
    * How Saved Groups are written into this connection's payload. Absent on
    * connections created before the setting existed; `toInterface` derives it
@@ -127,6 +143,7 @@ export interface SDKConnectionInterface {
    * accepted by the API so existing integrations keep working.
    */
   savedGroupReferencesEnabled?: boolean;
+  archived?: boolean;
   managedBy?: ManagedBy;
 
   // Size of the last payload built for this connection

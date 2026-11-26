@@ -399,6 +399,7 @@ const experimentSchema = new mongoose.Schema({
   analysisSummary: {
     _id: false,
     snapshotId: String,
+    phase: Number,
     health: {
       _id: false,
       srm: Number,
@@ -568,7 +569,21 @@ export async function getExperimentByUid(
   return doc ? toInterface(doc) : null;
 }
 
-export async function getAllExperiments(
+type ExperimentListFilters = {
+  project?: string;
+  includeArchived?: boolean;
+  // Tri-state archived filter: true = archived only, false = exclude
+  // archived, undefined = fall back to `includeArchived`.
+  archived?: boolean;
+  type?: ExperimentType;
+  datasourceId?: string;
+  trackingKey?: string;
+  status?: ExperimentStatus;
+  // Only these experiments
+  ids?: string[];
+};
+
+function getExperimentListQuery(
   context: ReqContext | ApiReqContext,
   {
     project,
@@ -578,25 +593,9 @@ export async function getAllExperiments(
     datasourceId,
     trackingKey,
     status,
-    sortBy,
-    limit,
-  }: {
-    project?: string;
-    includeArchived?: boolean;
-    // Tri-state archived filter: true = archived only, false = exclude
-    // archived, undefined = fall back to `includeArchived`.
-    archived?: boolean;
-    type?: ExperimentType;
-    datasourceId?: string;
-    trackingKey?: string;
-    status?: ExperimentStatus;
-    sortBy?: SortFilter;
-    // Mongo-cursor-level cap; pair with `sortBy` to get top-N. Without
-    // it, large orgs materialize the full result set (each row carries
-    // a potentially large analysis blob).
-    limit?: number;
-  } = {},
-): Promise<ExperimentInterface[]> {
+    ids,
+  }: ExperimentListFilters,
+): FilterQuery<ExperimentDocument> {
   const query: FilterQuery<ExperimentDocument> = {
     organization: context.org.id,
   };
@@ -633,7 +632,65 @@ export async function getAllExperiments(
     query.type = { $ne: "holdout" };
   }
 
-  return await findExperiments(context, query, limit, sortBy);
+  if (ids) {
+    query.id = { $in: ids };
+  }
+
+  return query;
+}
+
+export async function getAllExperiments(
+  context: ReqContext | ApiReqContext,
+  {
+    sortBy,
+    limit,
+    ...filters
+  }: ExperimentListFilters & {
+    sortBy?: SortFilter;
+    // Mongo-cursor-level cap; pair with `sortBy` to get top-N. Without
+    // it, large orgs materialize the full result set (each row carries
+    // a potentially large analysis blob).
+    limit?: number;
+  } = {},
+): Promise<ExperimentInterface[]> {
+  if (filters.ids && !filters.ids.length) return [];
+  return await findExperiments(
+    context,
+    getExperimentListQuery(context, filters),
+    limit,
+    sortBy,
+  );
+}
+
+export type ExperimentListKey = Pick<
+  ExperimentInterface,
+  "id" | "project" | "name" | "dateCreated" | "dateUpdated"
+>;
+
+// Lightweight sibling of `getAllExperiments` for sorting and paginating a
+// list before loading full experiments. Skips `upgradeExperimentDoc`, which
+// does not touch any of the projected fields.
+export async function getAllExperimentListKeys(
+  context: ReqContext | ApiReqContext,
+  filters: ExperimentListFilters = {},
+): Promise<ExperimentListKey[]> {
+  if (filters.ids && !filters.ids.length) return [];
+  const docs = await getCollection<ExperimentListKey>(COLLECTION)
+    .find(getExperimentListQuery(context, filters), {
+      projection: {
+        _id: 0,
+        id: 1,
+        project: 1,
+        name: 1,
+        dateCreated: 1,
+        dateUpdated: 1,
+      },
+    })
+    .toArray();
+
+  return docs.filter((exp) =>
+    context.permissions.canReadSingleProjectResource(exp.project),
+  );
 }
 
 // For super admin views of another org, which have no ReqContext for it
@@ -2619,6 +2676,19 @@ const onExperimentCreate = async ({
     });
 };
 
+// Best effort, after the change itself has been saved and its payload refresh
+// queued: QA overrides are only served for drafts, so a leftover one is inert.
+const deleteQaOverrides = async (
+  context: ReqContext | ApiReqContext,
+  experimentId: string,
+) => {
+  try {
+    await context.models.experimentQaOverrides.deleteByExperiment(experimentId);
+  } catch (e) {
+    logger.error(e, "Failed to delete QA overrides for experiment");
+  }
+};
+
 const onExperimentUpdate = async ({
   context,
   oldExperiment,
@@ -2695,6 +2765,13 @@ const onExperimentUpdate = async ({
     });
   }
 
+  if (
+    (oldExperiment.status === "draft" && newExperiment.status !== "draft") ||
+    (!oldExperiment.archived && newExperiment.archived)
+  ) {
+    await deleteQaOverrides(context, newExperiment.id);
+  }
+
   notifyAlerts();
 
   if (context.org.isVercelIntegration)
@@ -2724,6 +2801,7 @@ const onExperimentDelete = async (
   experiment: ExperimentInterface,
 ) => {
   await logExperimentDeleted(context, experiment);
+  await deleteQaOverrides(context, experiment.id);
 
   const featureIds = [...(experiment.linkedFeatures || [])];
   let linkedFeatures: FeatureInterface[] = [];
@@ -2752,6 +2830,13 @@ const onExperimentDelete = async (
     await deleteVercelExperimentationItemFromExperiment({
       experiment,
       organization: context.org,
+    });
+
+  // Last and non-fatal: a stale watch entry must not undo the cleanup above.
+  await context.models.watch
+    .removeEntityFromAllWatchers({ type: "experiments", item: experiment.id })
+    .catch((e) => {
+      logger.error(e, "Error removing watchers on experiment delete");
     });
 };
 

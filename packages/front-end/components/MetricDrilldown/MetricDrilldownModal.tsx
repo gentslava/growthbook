@@ -49,6 +49,9 @@ import MetricDrilldownOverview from "./MetricDrilldownOverview";
 import MetricDrilldownSlices from "./MetricDrilldownSlices";
 import MetricDrilldownDebug from "./MetricDrilldownDebug";
 import ExperimentFunnelChart from "./ExperimentFunnelChart";
+import CompoundComponentCounts, {
+  hasCompoundComponentUnits,
+} from "./CompoundComponentCounts";
 import {
   MetricDrilldownContext,
   type MetricDrilldownTab,
@@ -238,13 +241,10 @@ const MetricDrilldownContent: FC<MetricDrilldownContentProps> = ({
     metricOverrides,
     ssrPolyfills,
     customMetricSlices,
-    statsEngine,
-    pValueCorrection,
     settingsForSnapshotMetrics,
     shouldShowMetricSlices: true,
     enableExpansion: true,
     expandedMetrics,
-    pValueThreshold: significanceThresholds.pValueThreshold,
   });
 
   const mainMetricRow = useMemo(() => {
@@ -253,12 +253,6 @@ const MetricDrilldownContent: FC<MetricDrilldownContentProps> = ({
     );
     return updatedRow ?? row;
   }, [allRows, metric.id, row]);
-
-  // Exclude all child rows (slices and funnel steps).
-  const goalRows = useMemo(
-    () => allRows.filter((r) => r.resultGroup === "goal" && !r.isChildRow),
-    [allRows],
-  );
 
   const [sliceSearchTerm, setSliceSearchTerm] = useState(
     initialSliceSearchTerm || "",
@@ -397,6 +391,17 @@ const MetricDrilldownContent: FC<MetricDrilldownContentProps> = ({
           </Box>
         </TabsContent>
       )}
+      {hasCompoundComponentUnits(metric, results) && (
+        <TabsContent value="components">
+          <Box mt="3">
+            <CompoundComponentCounts
+              metric={metric}
+              results={results}
+              variations={variations}
+            />
+          </Box>
+        </TabsContent>
+      )}
       <TabsContent value="slices">
         <MetricDrilldownSlices
           metric={metric}
@@ -453,7 +458,6 @@ const MetricDrilldownContent: FC<MetricDrilldownContentProps> = ({
           reportDate={reportDate}
           isLatestPhase={isLatestPhase}
           pValueCorrection={pValueCorrection}
-          goalRows={goalRows}
           sequentialTestingEnabled={sequentialTestingEnabled}
           experimentStatus={experimentStatus}
         />
@@ -658,6 +662,9 @@ const MetricDrilldownModal = ({
               {isFunnelMetric && (
                 <TabsTrigger value="funnel">Funnel</TabsTrigger>
               )}
+              {hasCompoundComponentUnits(metric, results) && (
+                <TabsTrigger value="components">Components</TabsTrigger>
+              )}
               <TabsTrigger value="slices">
                 <Flex align="center" gap="1">
                   Slices
@@ -669,7 +676,7 @@ const MetricDrilldownModal = ({
                   )}
                 </Flex>
               </TabsTrigger>
-              <TabsTrigger value="debug">Debug</TabsTrigger>
+              <TabsTrigger value="debug">Stats Adjustments</TabsTrigger>
             </TabsList>
           </Box>
         }

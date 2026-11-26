@@ -18,7 +18,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDef[] = [
     id: "experiments",
     title: "Experiments",
     description:
-      "Launch requirements, how results refresh, sticky bucketing, health checks, and shipping decisions.",
+      "Launch requirements, how results refresh, sticky bucketing, health checks, shipping decisions, and public sharing.",
   },
   {
     id: "statistics",
@@ -42,7 +42,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDef[] = [
     id: "approvals",
     title: "Approvals",
     description:
-      "Require review before changes to flags, Configs, Constants, and Saved Groups go live.",
+      "Require review before changes to flags, Configs, Constants, Saved Groups, and SDK Connections go live.",
   },
   {
     id: "sdk",
@@ -117,6 +117,9 @@ const SECTION_FIELDS: Record<string, string[]> = {
   experiments: [
     "pastExperimentsMinLength",
     "updateSchedule",
+    "disableResultsUpdateForStoppedExperiments",
+    "disableResultsUpdateForStoppedExperimentGraceHours",
+    "newMetricsUpdateWindowHours",
     "runHealthTrafficQuery",
     "srmThreshold",
     "multipleExposureMinPercent",
@@ -134,6 +137,7 @@ const SECTION_FIELDS: Record<string, string[]> = {
     "experimentMaxLengthDays",
     "decisionFrameworkEnabled",
     "defaultDecisionCriteriaId",
+    "disablePublicSharing",
   ],
   statistics: [
     "metricDefaults.priorSettings",
@@ -150,6 +154,7 @@ const SECTION_FIELDS: Record<string, string[]> = {
     "banditScheduleUnit",
     "banditBurnInValue",
     "banditBurnInUnit",
+    "banditPeriodWeighting",
     "learningStatuses",
   ],
   metrics: [

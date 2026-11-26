@@ -18,6 +18,7 @@ import { AI_PROVIDERS } from "shared/ai";
 import { populationDataRouter } from "back-end/src/routers/population-data/population-data.router";
 import decisionCriteriaRouter from "back-end/src/enterprise/routers/decision-criteria/decision-criteria.router";
 import { revisionRouter } from "back-end/src/routers/revision/revision.router";
+import { scrubRevisionResponses } from "back-end/src/routers/revision/scrubRevisionResponses";
 import { usingFileConfig } from "./init/config";
 import { AuthRequest } from "./types/AuthRequest";
 import {
@@ -135,6 +136,7 @@ import { customFieldsRouter } from "./routers/custom-fields/custom-fields.router
 import {
   constantsRouter,
   constantDraftStatesRouter,
+  constantResolvablesRouter,
 } from "./routers/constant/constant.router";
 import {
   configsRouter,
@@ -154,6 +156,7 @@ import { dataExportRouter } from "./routers/data-export/data-export.router";
 import { demoDatasourceProjectRouter } from "./routers/demo-datasource-project/demo-datasource-project.router";
 import { environmentRouter } from "./routers/environment/environment.router";
 import { teamRouter } from "./routers/teams/teams.router";
+import { experimentQaOverrideRouter } from "./routers/experiment-qa-overrides/experiment-qa-overrides.router";
 import { metricAnalysisRouter } from "./routers/metric-analysis/metric-analysis.router";
 import { queryLogsRouter } from "./routers/query-logs/query-logs.router";
 import { metricGroupRouter } from "./routers/metric-group/metric-group.router";
@@ -176,6 +179,7 @@ import { importingRouter } from "./routers/importing/importing.router";
 import { productAnalyticsRouter } from "./routers/product-analytics/product-analytics.router";
 import { sessionReplayRouter } from "./routers/session-replay/session-replay.router";
 import { experimentExposuresRouter } from "./routers/experiment-exposures/experiment-exposures.router";
+import { adminManagedWarehouseRouter } from "./routers/admin-managed-warehouse/admin-managed-warehouse.router";
 import { agentRouter } from "./routers/agent/agent.router";
 
 const app = express();
@@ -601,6 +605,7 @@ const requireUserIdHandler: RequestHandler = async (req, res, next) => {
   next();
 };
 app.use(asyncHandler(requireUserIdHandler));
+app.use(scrubRevisionResponses);
 
 // OAuth consent helpers (authenticated)
 if (OAUTH_AS_ENABLED) {
@@ -700,6 +705,7 @@ app.use("/custom-fields", customFieldsRouter);
 
 app.use("/constants", constantsRouter);
 app.use("/constants-draft-states", constantDraftStatesRouter);
+app.use("/constants-resolvables", constantResolvablesRouter);
 app.use("/configs", configsRouter);
 app.use("/configs-draft-states", configDraftStatesRouter);
 
@@ -904,6 +910,9 @@ app.use("/templates", templateRouter);
 
 // Decision Criteria
 app.use("/decision-criteria", decisionCriteriaRouter);
+
+// Experiment QA Overrides
+app.use("/qa-overrides", experimentQaOverrideRouter);
 
 // Safe Rollouts
 app.use("/safe-rollout", safeRolloutRouter);
@@ -1119,8 +1128,12 @@ app.post(
   datasourcesController.postResumeEventForwarder,
 );
 app.post(
-  "/datasource/:id/event-forwarder/migrate",
-  datasourcesController.postMigrateEventForwarder,
+  "/datasource/:id/event-forwarder/restart",
+  datasourcesController.postRestartEventForwarder,
+);
+app.put(
+  "/datasource/:id/event-forwarder/environments",
+  datasourcesController.putEventForwarderEnvironments,
 );
 app.get("/datasource/:id/metrics", datasourcesController.getDataSourceMetrics);
 app.post(
@@ -1281,6 +1294,7 @@ app.post(
   "/admin/sso-connection",
   adminController._dangerousAdminUpsertSSOConnection,
 );
+app.use(adminManagedWarehouseRouter);
 
 // License
 app.get("/license", licenseController.getLicenseData);
