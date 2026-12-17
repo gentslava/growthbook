@@ -3,6 +3,7 @@ import {
   ProductAnalyticsExploration,
   ProductAnalyticsResult,
   ResolvedExplorationPopulation,
+  isExperimentExposurePopulation,
 } from "shared/validators";
 import { FactMetricInterface, FactTableMap } from "shared/types/fact-table";
 import { Queries, QueryStatus } from "shared/types/query";
@@ -10,7 +11,8 @@ import { transformProductAnalyticsRowsToResult } from "shared/enterprise";
 import { UpdateProps } from "shared/types/base-model";
 import { SQL_ROW_LIMIT } from "shared/sql";
 import SqlIntegration from "back-end/src/integrations/SqlIntegration";
-import { QueryRunner, QueryMap } from "./QueryRunner";
+import { QueryRunner } from "./QueryRunner";
+import { QueryMap } from "./QueryExecutor";
 
 export class ProductAnalyticsExplorationQueryRunner extends QueryRunner<
   ProductAnalyticsExploration,
@@ -96,6 +98,9 @@ export class ProductAnalyticsExplorationQueryRunner extends QueryRunner<
     );
     return {
       rows: resp.rows,
+      ...(isExperimentExposurePopulation(this.population)
+        ? { populationPhase: this.population.phase }
+        : {}),
     };
   }
   async getLatestModel(): Promise<ProductAnalyticsExploration> {
